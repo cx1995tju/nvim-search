@@ -28,7 +28,43 @@ local function press(key)
   assert(binding.buffer == 1, key)
   binding.callback()
 end
+-- Reproduce the cutoff independently of native fzf and filesystem order.
+local function check_file_ranking()
+  local config = require("telescope.config").values
+  local original = config.file_sorter
+  config.file_sorter = function()
+    return require("telescope.sorters").new({
+      scoring_function = function(_, query, path)
+        if not path:find(query, 1, true) then return -1 end
+        return path:match("%.bak$") and 0.1 or 0.5
+      end,
+    })
+  end
+  local opts = {}
+  require("search.session").configure("find_files", opts, {})
+  config.file_sorter = original
+  local manager = require("telescope.entry_manager"):new(250)
+  local function add(path)
+    local cost = opts.sorter:scoring_function("index.org", path)
+    manager:add_entry(config, cost, { ordinal = path }, "index.org")
+  end
+  add("index.org.bak")
+  for i = 1, 300 do add(("folder-%03d/index.org"):format(i)) end
+  add("a/index.org")
+  add("index.org")
+  assert(manager:num_results() == 303)
+  assert(manager:get_ordinal(1) == "index.org")
+  assert(manager:get_ordinal(2) == "a/index.org")
+  assert(manager:get_ordinal(3) == "folder-001/index.org")
+  local function cost(q, path) return opts.sorter:scoring_function(q, path) end
+  assert(cost("index", "long/index.bak") < cost("index", "index.org"))
+  assert(cost("index", "index.org") < cost("index", "a/index.org"))
+  assert(cost("目录", "./目录") < cost("目录", "a/目录"))
+  assert(cost("index", "unrelated") == -1 and cost("", "index.org") == 0.5)
+end
+
 local function test()
+  check_file_ranking()
   local tmp = vim.fn.tempname()
   vim.fn.mkdir(tmp, "p")
   vim.fn.writefile({ "alpha", "alpha beta", "other" }, tmp .. "/中文 one.txt")
@@ -66,6 +102,7 @@ local function test()
   check(1, 3)
   press("c")
   check(2, 2)
+  assert(picker.sorter:scoring_function("two.txt", "two.txt") == 0)
   picker:reset_prompt("one")
   check(2, 1)
   press("y")

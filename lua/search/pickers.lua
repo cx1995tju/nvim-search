@@ -64,7 +64,6 @@ local function git_files(opts)
     prompt_title = "Find Files",
     finder = finders.new_table({ results = {} }),
     previewer = conf.grep_previewer(opts),
-    sorter = conf.file_sorter(opts),
   })
   picker:find()
   local cmd = { "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "." }

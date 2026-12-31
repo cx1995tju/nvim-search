@@ -60,6 +60,25 @@ local function titles(p, s)
   set("results", cut(info, width))
 end
 
+-- Telescope skips tiebreak for late entries equal to the visible cutoff.
+-- Encode the tie in the score itself. Lower scores rank first.
+local function file_sorter(opts)
+  local sorter = require("telescope.config").values.file_sorter(opts)
+  local score = sorter.scoring_function
+  function sorter:scoring_function(query, line, ...)
+    local cost = score(self, query, line, ...)
+    if query == "" or cost < 0 then return cost end
+
+    local path = line:sub(1, 2) == "./" and line:sub(3) or line
+    if path == query then return 0 end
+    local exact_name = not query:find("/", 1, true) and path:sub(-#query - 1) == "/" .. query
+    -- Compress the original cost to [0, 1), then break ties by path bytes.
+    local tier = exact_name and 1 or 2
+    return tier + cost / (1 + cost) + #path * 2 ^ -50
+  end
+  return sorter
+end
+
 local function visit(p, s, to, child)
   local node = child or s.nodes[to]
   if not node then return end
@@ -70,9 +89,10 @@ local function visit(p, s, to, child)
   end
   s.at, s.busy = to, true
   p.sorter:_destroy()
-  if node.mode == "Fuzzy" then
-    local conf = require("telescope.config").values
-    p.sorter = (node.target == "File" and conf.file_sorter or conf.generic_sorter)({})
+  if node.target == "File" then
+    p.sorter = file_sorter({})
+  elseif node.mode == "Fuzzy" then
+    p.sorter = require("telescope.config").values.generic_sorter({})
   else
     p.sorter = require("telescope.sorters").highlighter_only({})
   end
@@ -177,6 +197,7 @@ function M.configure(name, opts, config, literal)
   local buffer = name == "current_buffer_fuzzy_find"
   local root = opts.cwd or vim.fn.getcwd()
   if not buffer then opts.cwd = root end
+  if files and not opts.sorter then opts.sorter = file_sorter(opts) end
   local node = {
     scope = buffer and "Buffer" or (not literal and opts.prompt_title) or "CWD",
     target = files and "File" or "Content",
