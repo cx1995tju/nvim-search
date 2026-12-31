@@ -1,0 +1,83 @@
+*search.nvim.txt*   通过快捷键进入搜索                              *search.nvim*
+
+新搜索进入 Insert。Space fr 恢复到 Normal。gh 打开当前窗口的英文速查。
+|search.nvim-model|   |search.nvim-keys|   |search.nvim-flow|   |search.nvim-ai|
+
+心智模型                                                   *search.nvim-model*
+
+  Scope → Target   从哪里找，要得到文件还是内容？
+  Query            用什么条件保留结果？
+
+目录是 File Set 的特例。文件结果可作为新的 File Set，内容结果可作为
+Line Set。每条命中保留位置，同样的文本出现在不同位置时分别计数。
+
+  File Set → File       Fuzzy 匹配相对路径。
+  File Set → Content    Grep 搜索文件正文。f* 按字面匹配光标词或选区。
+  Line Set → Content    只对已有行做 Fuzzy 筛选。
+  Line Set → File       按路径去重，再用 Fuzzy 匹配文件。
+
+/ 保留结果类型，c 在两类结果之间转换。从行转为文件再搜索会读取全文。
+回到原来的一组命中用 Ctrl-o，阅读后恢复搜索窗口用 Space fr。
+复杂查询、临时搜索范围选项和 Shell 操作使用独立的 search-cli。
+
+快捷键速查（本机前缀键为空格）                *search.nvim-keys*
+
+  键位        范围 → 目标                                 匹配方式
+  ff          当前目录 → 文件相对路径                     模糊匹配
+  fg          当前目录 → 内容行                           正则匹配
+  fw          ~/MyWiki 下的 .org 和 .md → 内容行          正则匹配，忽略大小写
+  f*          当前目录 → 内容行                           光标词或选区字面匹配
+  fl          当前缓冲区 → 内容行，含未保存的修改         模糊匹配
+  fs          当前缓冲区 → 函数                           用 Ctags 提取，模糊匹配
+  fb          缓冲区列表 → 缓冲区                         模糊匹配
+  fj fm fc    跳转、标记、修改记录 → 位置                 模糊匹配
+  foh fot     Org → 标题、标签                            Org 专用筛选
+  for         Wiki → 光标下 ID 的反链                     单条跳转，多条打开列表
+  olb         Org → 标题或文档的反链                      侧栏
+  yr yc ys    LSP → 引用、调用者、当前文档符号            由 LSP 提供
+  fr          恢复最近一次搜索，进入普通模式
+
+Org 和 LSP 键位沿用各自的缓冲区作用域。缺少调用层次支持时 yc 回退到引用。
+
+继续搜索                                                   *search.nvim-flow*
+
+以下为本机 ff、fg、fw、f*、fl 的按键。Esc 进入 Normal，i 返回 Insert。
+按 gh 打开英文速查。帮助窗口内按 Esc、q 或 gh 返回。
+
+Actions  选中项优先，未选时使用全部命中
+  s / S         切换当前项并下移 / 全选或清空。修改 Query 会清空选择。
+  /             新建一步 Fuzzy 筛选。Insert 下也可用 Ctrl-Space。
+  c             文件 → Grep 正文，命中行 → 去重后的文件。
+  y             复制相对路径、路径:行号:内容，或当前 Buffer 的行号:内容。
+  Ctrl-q        发送到 Quickfix 并打开列表。后续操作由 Quickfix 管理。
+  a             准备 AI 上下文。默认在 gp.nvim 侧栏手动补充问题并发送。
+
+Open & Preview  只看光标项
+  Enter         打开阅读。x 水平分屏，v 垂直分屏，t 新标签。
+  p             开关预览。Ctrl-n / Ctrl-p 向下或向上滚动预览。
+
+Navigation
+  Ctrl-o/Ctrl-i 后退 / 前进。在部分终端中 Tab 与 Ctrl-i 等效。
+  Space fr      阅读后恢复最近一次 Telescope 搜索，进入 Normal。
+  q             关闭搜索。
+
+Context
+  输入框标题显示 Target 与匹配方式，结果标题显示 Scope 和历史。
+  方括号标记当前步骤，∅ 代表空查询。gh 可查看根目录和完整历史。
+  选择及编辑 Query 不增加历史节点。回退后用 / 或 c 会替换前进历史。
+
+例    Space fw 搜 RDMA，按 Esc / 输入 CNP，只查已命中的行。
+      按 Esc Ctrl-o 回退。按 c 得到含 RDMA 的文件，再按 Esc c 输入 CNP，
+      可查这些文件的其他行。返回原来的行集用 Ctrl-o 后退两步。
+
+fl 和行内筛选保留搜索时的 Buffer 内容。文件转内容后输入查询才读磁盘。
+切回 Grep 步骤会重新查询，磁盘改动可能改变结果。
+
+AI 上下文                                                   *search.nvim-ai*
+
+包含根目录、可用的 Git 版本、到当前步骤的搜索历史和结果。
+文件只给路径，内容只给命中行。默认超过 100 条或 32 KiB 就保留当前窗口，
+用 / 收敛或用 s 选择后重试。gp.nvim 对话可能在发送前自动保存到本地。
+可通过 ai.agent 改用 codex（手动粘贴）、clipboard 或自定义函数。
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
